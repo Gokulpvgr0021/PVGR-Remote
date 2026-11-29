@@ -220,3 +220,57 @@ window.addEventListener('error',()=>toast('Something went wrong. Try again.'));
 applyTheme();au.volume=S.vol;try{history.replaceState({v:'home'},'')}catch(e){}window.addEventListener('popstate',e=>go((e.state&&e.state.v)||'home',true));document.addEventListener('contextmenu',e=>{if(!/INPUT|TEXTAREA/.test(e.target.tagName))e.preventDefault()});go(['dj','quiz','wheel'].includes(location.hash.slice(1))?location.hash.slice(1):'home',true);
 requestAnimationFrame(()=>setTimeout(()=>$('#boot').classList.add('off'),250));
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+
+/* PVGR PARTY - FULL SCREEN TOUCH SCROLL FIX */
+(function () {
+  let startY = 0;
+  let startX = 0;
+  let lastY = 0;
+  let active = false;
+
+  document.addEventListener('touchstart', function (e) {
+    if (!e.touches || e.touches.length !== 1) return;
+
+    const t = e.touches[0];
+    startY = lastY = t.clientY;
+    startX = t.clientX;
+    active = true;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', function (e) {
+    if (!active || !e.touches || e.touches.length !== 1) return;
+
+    const t = e.touches[0];
+    const dy = t.clientY - lastY;
+    const dx = t.clientX - startX;
+
+    const target = e.target;
+
+    if (target.closest('input, textarea, select, button, label, #nav')) {
+      return;
+    }
+
+    if (target.closest('.chips') && Math.abs(dx) > Math.abs(dy)) {
+      return;
+    }
+
+    if (Math.abs(dy) < Math.abs(dx)) return;
+
+    const scroller = document.scrollingElement || document.documentElement;
+
+    if (e.cancelable) e.preventDefault();
+
+    scroller.scrollTop -= dy;
+
+    lastY = t.clientY;
+    startX = t.clientX;
+  }, { passive: false });
+
+  document.addEventListener('touchend', function () {
+    active = false;
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', function () {
+    active = false;
+  }, { passive: true });
+})();
