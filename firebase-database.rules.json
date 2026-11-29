@@ -1,0 +1,10 @@
+{
+  "rules": {
+    "nauxRooms": {
+      "$room": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    }
+  }
+}
