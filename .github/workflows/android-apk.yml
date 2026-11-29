@@ -1,36 +1,90 @@
 
-name: Build PVGR PARTY Android APK
+name: Build PVGR PARTY APK
+
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - uses: actions/setup-java@v4
+          node-version: '20'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Prepare Capacitor Android wrapper
+
+      - name: Prepare Web App
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/android
           npm install --save-dev @capacitor/cli
+
           mkdir -p www
-          cp index.html app.js style.css manifest.json service-worker.js firebase-config.js online.js icon-192.png icon-512.png icon-maskable-512.png www/
-          cat > capacitor.config.json <<'JSON'
-          {"appId":"com.pvgr.party","appName":"PVGR PARTY","webDir":"www","bundledWebRuntime":false}
-          JSON
+
+          cp index.html www/
+
+          for f in app.js style.css manifest.json service-worker.js firebase-config.js online.js; do
+            if [ -f "$f" ]; then
+              cp "$f" www/
+            fi
+          done
+
+          for d in assets images icons; do
+            if [ -d "$d" ]; then
+              cp -R "$d" www/
+            fi
+          done
+
+      - name: Configure Capacitor
+        run: |
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.pvgr.party",
+            "appName": "PVGR PARTY",
+            "webDir": "www",
+            "bundledWebRuntime": false
+          }
+          EOF
+
           npx cap add android
           npx cap sync android
-      - name: Build debug APK
-        run: cd android && ./gradlew assembleDebug
-      - uses: actions/upload-artifact@v4
+
+      - name: Fix Kotlin Duplicate Dependencies
+        run: |
+          cat >> android/build.gradle <<'EOF'
+
+          allprojects {
+              configurations.all {
+                  resolutionStrategy.force(
+                      'org.jetbrains.kotlin:kotlin-stdlib:1.8.22',
+                      'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22',
+                      'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+                  )
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload PVGR PARTY APK
+        uses: actions/upload-artifact@v4
         with:
           name: PVGR-PARTY-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
